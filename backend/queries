@@ -1,0 +1,122 @@
+-- Create database and select it
+CREATE DATABASE IF NOT EXISTS ecommerce_app
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+USE ecommerce_app;
+
+-- Users table
+-- Used by /api/auth/register and /api/auth/login
+DROP TABLE IF EXISTS users;
+CREATE TABLE users (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username VARCHAR(100) NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  password VARCHAR(255) NOT NULL,
+  full_name VARCHAR(150) NULL,
+  phone VARCHAR(30) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_users_email (email),
+  UNIQUE KEY uk_users_username (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Products table
+-- Used throughout (products listing, joins with cart/favorites/orders)
+DROP TABLE IF EXISTS products;
+CREATE TABLE products (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(200) NOT NULL,
+  price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  image VARCHAR(255) NULL,
+  description TEXT NULL,
+  stock_quantity INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_products_created_at (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Favorites table
+-- Used by /api/favorites endpoints
+-- ON DUPLICATE KEY requires a unique key on (user_id, product_id)
+DROP TABLE IF EXISTS favorites;
+CREATE TABLE favorites (
+  user_id BIGINT UNSIGNED NOT NULL,
+  product_id BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, product_id),
+  CONSTRAINT fk_favorites_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_favorites_product
+    FOREIGN KEY (product_id) REFERENCES products(id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Cart items table
+-- Used by /api/cart endpoints
+-- ON DUPLICATE KEY requires a unique key on (user_id, product_id)
+DROP TABLE IF EXISTS cart_items;
+CREATE TABLE cart_items (
+  user_id BIGINT UNSIGNED NOT NULL,
+  product_id BIGINT UNSIGNED NOT NULL,
+  quantity INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, product_id),
+  CONSTRAINT fk_cart_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_cart_product
+    FOREIGN KEY (product_id) REFERENCES products(id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Orders table
+-- Used by /api/orders (insert and list)
+DROP TABLE IF EXISTS orders;
+CREATE TABLE orders (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  total_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  shipping_address TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_orders_user_id (user_id),
+  KEY idx_orders_created_at (created_at),
+  CONSTRAINT fk_orders_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Order items table
+-- Populated during order placement; joined when listing orders
+DROP TABLE IF EXISTS order_items;
+CREATE TABLE order_items (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id BIGINT UNSIGNED NOT NULL,
+  product_id BIGINT UNSIGNED NOT NULL,
+  quantity INT NOT NULL,
+  price DECIMAL(10,2) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_order_items_order_id (order_id),
+  KEY idx_order_items_product_id (product_id),
+  CONSTRAINT fk_order_items_order
+    FOREIGN KEY (order_id) REFERENCES orders(id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_order_items_product
+    FOREIGN KEY (product_id) REFERENCES products(id)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Sample data: 10 products
+INSERT INTO products (name, price, image, description, stock_quantity) VALUES
+('Wireless Earbuds Pro',        79.99,  '/images/headphone.jpeg',   'Noise cancelling wireless earbuds with charging case.', 120),
+('Smartwatch Series X',        199.99,  '/images/smartwatch.jpeg','Fitness tracking, heart-rate, GPS, and notifications.', 80),
+('4K Action Camera',           149.50,  '/images/webcam.jpeg',    'Waterproof 4K camera with image stabilization.',        65),
+('Mechanical Keyboard RGB',     89.00,  '/images/keyboard.jpeg',  'Hot-swappable keys and per-key RGB lighting.',         150),
+('Gaming Mouse 8K DPI',         39.95,  '	/images/gamingmouse.jpeg',     'Ergonomic gaming mouse with programmable buttons.',    200),
+('27" 144Hz Monitor',          279.00,  '	/images/monitor.jpeg',   'IPS panel with 144Hz refresh rate and 1ms response.',  40),
+('Portable Bluetooth Speaker',  59.90,  '/images/bluetoothspeaker.jpeg',   'Rich bass, 12-hour battery life, IPX7 water-resistant.', 180),
+('USB-C Hub 7-in-1',            29.99,  '	/images/usbc.jpeg',       'HDMI, USB 3.0, SD/TF, and PD charging support.',       220),
+('External SSD 1TB',           119.00,  '	/images/ssd.jpeg',       'High-speed portable SSD with USB-C interface.',         90),
+('Noise Canceling Headphones', 129.99,  '/images/noise.jpeg','Over-ear ANC with 30-hour battery life.',               70);
